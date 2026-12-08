@@ -7,7 +7,9 @@ import { SlidesChrome, type StripItem } from "@/components/SlidesChrome";
 import { SlideRender, CheckpointSlideRender, SlideThumbFit } from "@/components/Slides";
 import { useSession, type QuestionVersion } from "@/components/Session";
 import { alternates, type Checkpoint } from "@/data/checkpoints";
-import { deckFooter, decks, generated, initialQuestions, isDeck, questionPlacements, recapForSlide } from "@/data/questions";
+import { deckFooter, decks, generated, initialQuestions, isDeck, questionPlacements } from "@/data/questions";
+import { isMetricsDeck, retentionCandidates, type NextChoice } from "@/data/metrics";
+import { startItems } from "@/data/start-of-lecture";
 
 type View = "home" | "questions" | "generate" | "drafting" | "review" | "edit" | "history" | "ready";
 type Draft = { question: Checkpoint; opened: boolean; approved?: boolean; removed?: boolean; edited?: boolean };
@@ -16,21 +18,23 @@ const otherPanels = {
 } as const;
 type Panel = "lc" | keyof typeof otherPanels;
 
-export default function DeckPage({ params }: { params: Promise<{ deck: string }> }) {
+export default function DeckPage({ params, searchParams }: { params: Promise<{ deck: string }>; searchParams: Promise<{ from?: string }> }) {
   const { deck } = use(params);
+  const { from } = use(searchParams);
   if (!isDeck(deck)) notFound();
-  return <DeckEditor key={deck} deck={deck} />;
+  return <DeckEditor key={`${deck}:${from ?? ""}`} deck={deck} plan={deck === "lecture-10" && from === "lecture-9"} />;
 }
 
-function DeckEditor({ deck }: { deck: keyof typeof decks }) {
+function DeckEditor({ deck, plan }: { deck: keyof typeof decks; plan: boolean }) {
   const { session, setSession } = useSession();
   const slides = decks[deck];
   const templates = generated[deck];
   const title = slides[0].title;
   const is9 = deck === "lecture-9";
   const is10 = deck === "lecture-10";
-  const taught = is9 || !!session.runs[deck]?.length;
-  const summary = `/lectures/${deck}/sessions`;
+  const latest = session.runs[deck]?.[0];
+  const taught = isMetricsDeck(deck) || !!latest;
+  const summary = isMetricsDeck(deck) ? `/lectures/${deck}` : latest ? `/lectures/${deck}/sessions/${latest.id}` : null;
   const label = deckFooter(deck);
   const history = session.versions[deck] ?? [{ label: taught ? "As taught" : "Original deck", questions: initialQuestions(deck) }];
   const [preview, setPreview] = useState<number | null>(null);
@@ -38,10 +42,10 @@ function DeckEditor({ deck }: { deck: keyof typeof decks }) {
   const shown = preview === null ? active : history[preview]?.questions ?? active;
   const [selected, setSelected] = useState(is9 ? "s6" : "s1");
   const [panel, setPanel] = useState<Panel | null>(is10 ? "lc" : null);
-  const [view, setView] = useState<View>("home");
-  const [picked, setPicked] = useState<string[]>(() => generated[deck].map((q) => q.id));
+  const [view, setView] = useState<View>(plan || (is10 && !session.versions[deck]) ? "generate" : "home");
+  const defaults = () => templates.filter((q) => !is10 || q.id !== "q4").map((q) => q.id);
+  const [picked, setPicked] = useState<string[]>(defaults);
   const [loop, setLoop] = useState(false);
-  const [recap, setRecap] = useState(false);
   const [count, setCount] = useState(0);
   const [drafts, setDrafts] = useState<Draft[]>([]);
   const [warning, setWarning] = useState(false);
@@ -49,8 +53,8 @@ function DeckEditor({ deck }: { deck: keyof typeof decks }) {
   const [editor, setEditor] = useState<Checkpoint | null>(null);
   const [returnTo, setReturnTo] = useState<"questions" | "review">("questions");
   const [numeric, setNumeric] = useState("");
-  const [recapReview, setRecapReview] = useState(false);
-  const [recapSkipped, setRecapSkipped] = useState(false);
+  const [expandedStart, setExpandedStart] = useState<string | null>(null);
+  const [unchecked, setUnchecked] = useState<Partial<typeof session.nextChoices>>({});
   const [undoQuestions, setUndoQuestions] = useState<Checkpoint[] | null>(null);
 
   function saveVersion(questions: Checkpoint[], action: string) {
@@ -59,12 +63,12 @@ function DeckEditor({ deck }: { deck: keyof typeof decks }) {
     setPreview(null);
   }
 
-  const proposedRecaps = is10
-    ? (session.recapAdds.length ? session.recapAdds : [6]).map(recapForSlide)
-    : [];
-  const pendingRecaps = proposedRecaps.filter((q) => !active.some((a) => a.id === q.id));
+  const starts = is10 ? startItems(session) : [];
+  const visibleStarts = is10 ? startItems({ nextChoices: { ...session.nextChoices, ...unchecked }, retention: { ...session.retention, off: false } }) : [];
+  const startTime = starts.reduce((n, item) => n + item.minutes, 0);
   function generate() {
-    setDrafts(templates.filter((q) => picked.includes(q.id)).map((question) => ({ question, opened: false })));
+    const opening = starts.map(({ question, kind }, i) => ({ ...question, label: `R${i + 1} ${kind}` }));
+    setDrafts([...opening, ...templates.filter((q) => picked.includes(q.id))].map((question) => ({ question, opened: false })));
     setNotice(loop);
     setWarning(false);
     setCount(0);
@@ -92,8 +96,10 @@ function DeckEditor({ deck }: { deck: keyof typeof decks }) {
   function insert() {
     const kept = drafts.filter((d) => !d.removed).map((d) => d.question);
     const reviewedIds = new Set(drafts.map((d) => d.question.id));
-    const extras = active.filter((q) => !reviewedIds.has(q.id));
-    const next = [...(recap && !recapSkipped ? pendingRecaps : []), ...extras.filter((q) => q.recapFrom), ...kept, ...extras.filter((q) => !q.recapFrom)];
+    const extras = active.filter((q) => !reviewedIds.has(q.id) && !(is10 && q.recapFrom));
+    const next = questionPlacements([...kept, ...extras]).map(({ question, number }) => ({
+      ...question, label: question.recapFrom ? `${number} ${question.startKind ?? "Recap"}` : `Checkpoint ${number.slice(1)}`,
+    }));
     setUndoQuestions(active);
     saveVersion(next, "Generated and inserted questions");
     setSelected(kept[0]?.id ?? next[0]?.id ?? "s1");
@@ -145,19 +151,20 @@ function DeckEditor({ deck }: { deck: keyof typeof decks }) {
 
   const strip: StripItem[] = slides.map((s) => ({
     key: `s${s.n}`, num: String(s.n), title: s.title,
-    header: s.kind === "section" ? `${s.sec} · ${s.title}` : undefined,
-    tag: is9 && session.notes.some((n) => n.slide === s.n) ? "REVISE" : undefined,
+    header: s.kind === "section" ? `${s.sec} ${s.title}` : undefined,
+    tag: session.notes.some((n) => n.deck === deck && n.slide === s.n) ? "REVISE" : undefined,
     thumb: <SlideThumbFit><SlideRender slide={s} deckLabel={label} illus={is9} /></SlideThumbFit>,
   }));
   // Keep questions in the explicitly chosen order, without changing the source-slide links.
-  questionPlacements(shown).forEach(({ question: q, after }, i) => {
+  const placements = questionPlacements(shown);
+  placements.forEach(({ question: q, after, number }) => {
     const index = strip.findIndex((s) => s.key === `s${after}`);
     let end = index + 1;
     while (end < strip.length && !strip[end].key.startsWith("s")) end++;
     strip.splice(end, 0, {
-      key: q.id, num: q.recapFrom ? "R" : `Q${i + 1}`, title: q.question,
+      key: q.id, num: number, title: q.question,
       tag: view === "ready" ? "NEW" : undefined,
-      thumb: <SlideThumbFit><CheckpointSlideRender cp={q} status="Responses closed" deckLabel={label} /></SlideThumbFit>,
+      thumb: <SlideThumbFit><CheckpointSlideRender cp={q} status="Responses closed" deckLabel={label} number={number} /></SlideThumbFit>,
     });
   });
   const selectedQ = shown.find((q) => q.id === selected);
@@ -183,31 +190,14 @@ function DeckEditor({ deck }: { deck: keyof typeof decks }) {
       <p className="check-muted">Built for large, slide-based lectures. Works with any deck you present, including shared ones.</p>
       <p className="sec-label">This deck</p>
       <strong>{title}</strong>
-      <p className="check-muted">{taught ? "Taught · " : ""}{active.length} question slides in this deck</p>
-      {!recapSkipped && pendingRecaps.length > 0 && (
-        <section className="question-card">
-          <h3>Recap recommendations</h3>
-          {pendingRecaps.map((q) => (
-            <div key={q.id} className="check-reason">
-              <strong>{q.id.endsWith("13") ? "Recursive vs iterative" : "Why binary search is fast"}</strong>
-              <p>{q.id.endsWith("13") ? "Six students chose iterative. The recap checks whether students can identify the extra memory used by recursive calls." : "Only 18 of 48 students answered correctly. Twenty chose 500,000, suggesting they counted one halving rather than repeated halvings."}</p>
-              {recapReview && <p><strong>Question:</strong> {q.question}</p>}
-            </div>
-          ))}
-          <div className="check-actions">
-            <button className="btn btn-primary" onClick={() => { saveVersion([...pendingRecaps, ...active], "Added recap recommendations"); setSelected(pendingRecaps[0].id); }}>Approve recap</button>
-            {buttons(recapReview ? "Hide preview" : "Review", () => setRecapReview(!recapReview))}
-            <button className="btn-text" onClick={() => setRecapSkipped(true)}>Skip this time</button>
-          </div>
-        </section>
-      )}
+      <p className="check-muted">{taught ? "Taught, " : ""}{active.length} question slides in this deck</p>
       <div className="check-home">
         {buttons("Questions in this deck", () => setView("questions"))}
         {buttons("Generate checkpoint questions", () => setView("generate"))}
         {buttons("Create your own question", () => edit())}
         {buttons("Version history", () => setView("history"))}
-        {!is9 && <Link className="btn btn-secondary" href={presentation}>Present with clickers →</Link>}
-        {taught
+        <Link className="btn btn-secondary" href={presentation}>Present with clickers →</Link>
+        {summary
           ? <Link className="btn btn-secondary" href={summary}>Post Lecture Metrics →</Link>
           : <button type="button" className="btn btn-secondary" disabled title="Present this deck to see metrics">Post Lecture Metrics →</button>}
       </div>
@@ -216,14 +206,14 @@ function DeckEditor({ deck }: { deck: keyof typeof decks }) {
 
   return (
     <SlidesChrome title={title} strip={strip} selected={selected} onSelect={setSelected}
-      presentHref={is9 ? undefined : presentation} sidebarOpen={!!panel} onOpenExtension={openExtension} railActive={panel ?? undefined}
+      presentHref={presentation} sidebarOpen={!!panel} onOpenExtension={openExtension} railActive={panel ?? undefined}
       onRail={(key) => {
         if (panel === key) setPanel(null);
         else if (key === "lc") openExtension();
         else setPanel(key as Panel);
       }}
       canvas={<div style={{ width: "100%", maxWidth: 760 }}>
-        {selectedQ ? <CheckpointSlideRender cp={selectedQ} status="Responses closed" deckLabel={label} />
+        {selectedQ ? <CheckpointSlideRender cp={selectedQ} status="Responses closed" deckLabel={label} number={placements.find((p) => p.question.id === selectedQ.id)?.number} />
           : <SlideRender slide={selectedSlide} deckLabel={label} illus={is9} />}
       </div>}
       sidebar={<>
@@ -252,17 +242,59 @@ function DeckEditor({ deck }: { deck: keyof typeof decks }) {
                 {active.length > 0 && buttons("Remove all checkpoints", () => { saveVersion([], "Removed all question slides"); setSelected("s1"); })}
               </div>
             </>}
-            {view === "generate" && <>
+            {view === "generate" && is10 && <div className="sol">
+              <section>
+                <h3>Start of lecture <small>from past lectures</small></h3>
+                {visibleStarts.map((item) => {
+                  const id = item.choiceId;
+                  const checked = starts.some((p) => p.key === item.key);
+                  const full = expandedStart === item.key;
+                  return <div className="sol-item" key={item.key}>
+                    <input type="checkbox" aria-label={`Include ${item.topic}`} checked={checked} onChange={(e) => {
+                      const on = e.target.checked;
+                      if (!id) setSession((s) => ({ ...s, retention: { ...s.retention, off: !on } }));
+                      else {
+                        setUnchecked((prev) => {
+                          const next = { ...prev };
+                          if (on) delete next[id];
+                          else next[id] = item.kind;
+                          return next;
+                        });
+                        setSession((s) => ({ ...s, nextChoices: { ...s.nextChoices, [id]: on ? item.kind : "None" as NextChoice } }));
+                      }
+                    }} />
+                    <div><strong>{item.kind}</strong> {item.topic}<div className="plm-sub">{item.sidebar}</div>
+                      {(item.kind === "Recap" || full) && <div className="sol-preview">{item.question.question}
+                        <div>{item.question.choices?.map((c) => <span key={c.letter} className={c.correct ? "sol-correct" : ""}>
+                          {c.letter} {c.text}{c.correct ? " ✓" : ""}{full && c.misconception ? ` (${c.misconception})` : ""}
+                        </span>) ?? <span className="sol-correct">{item.question.correctNumber} ✓</span>}</div>
+                      </div>}
+                      <button className="btn-text" aria-expanded={full} onClick={() => setExpandedStart(full ? null : item.key)}>{full ? "Hide review" : "Review"}</button>
+                      {!id && <button className="btn-text" onClick={() => setSession((s) => ({ ...s, retention: { ...s.retention, index: (s.retention.index + 1) % retentionCandidates.length } }))}>Swap</button>}
+                    </div><span className="plm-sub">{item.minutes} min</span>
+                  </div>;
+                })}
+              </section>
+              <section><h3>Slides to write questions from</h3>
+                {templates.map((q) => <label className="sol-slide" key={q.id}>
+                  <input type="checkbox" checked={picked.includes(q.id)} onChange={(e) => setPicked(e.target.checked ? [...picked, q.id] : picked.filter((id) => id !== q.id))} />
+                  {slides[q.sourceSlides[0] - 1].title} ({q.sourceSlides[0]})
+                </label>)}
+              </section>
+              <section className="sol-total" aria-live="polite">
+                <div><strong>Class time</strong><span>about {startTime + selectedTemplates.length} min</span></div>
+                <div className="plm-track"><div style={{ width: `${startTime / Math.max(1, startTime + selectedTemplates.length) * 100}%` }} /></div>
+                <p className="plm-note">Start of lecture {startTime} min, {selectedTemplates.length} new checkpoints about {selectedTemplates.length} min</p>
+              </section>
+              <section><button className="btn btn-primary" disabled={!picked.length && !starts.length} onClick={generate}>Generate questions</button>
+                <p className="plm-note">You review every question before anything is added to your deck.</p></section>
+            </div>}
+            {view === "generate" && !is10 && <>
               <section className="question-card check-form-heading">
                 <h2>Generate checkpoint questions</h2>
                 <p>{title}</p>
                 <p className="check-muted">Choose which slides to use. Review and reorder the drafts before inserting them.</p>
               </section>
-              {!recapSkipped && pendingRecaps.length > 0 && <fieldset className="question-card">
-                <legend>Include a recap from last lecture?</legend>
-                <label><input type="checkbox" checked={recap} onChange={(e) => setRecap(e.target.checked)} /> Include Lecture 9 recap</label>
-                {recap && <div className="check-reason"><strong>Why include this recap?</strong><p>Recheck topics that students struggled with in Lecture 9.</p>{pendingRecaps.map((q) => <p key={q.id}>{q.question}</p>)}</div>}
-              </fieldset>}
               <fieldset className="question-card">
                 <legend>Which slides should questions come from?</legend>
                 {Object.entries(Object.groupBy(templates, (q) => slides[q.sourceSlides[0] - 1].topic ?? "Lecture slides")).map(([topic, questions]) => (
@@ -273,13 +305,13 @@ function DeckEditor({ deck }: { deck: keyof typeof decks }) {
                     </label>)}
                   </div>
                 ))}
-                {is9 && <><p className="sec-label">3 · Implementation</p><label><input type="checkbox" checked={loop} onChange={(e) => setLoop(e.target.checked)} /> Loop version (9)</label></>}
+                {is9 && <><p className="sec-label">3 Implementation</p><label><input type="checkbox" checked={loop} onChange={(e) => setLoop(e.target.checked)} /> Loop version (9)</label></>}
                 <p className="check-muted">Questions are added as separate slides. Your original slides are not changed.</p>
               </fieldset>
-              <p aria-live="polite">Estimated class time: {selectedTemplates.reduce((n, q) => n + q.minutes, recap && !recapSkipped ? pendingRecaps.length : 0)} min</p>
+              <p aria-live="polite">Estimated class time: {selectedTemplates.reduce((n, q) => n + q.minutes, 0)} min</p>
               <div className="check-actions">
                 <button className="btn btn-primary" disabled={!picked.length && !loop} onClick={generate}>Generate questions</button>
-                <button className="btn-text" onClick={() => { setPicked(generated[deck].map((q) => q.id)); setLoop(false); setRecap(true); }}>Clear form</button>
+                <button className="btn-text" onClick={() => { setPicked(defaults()); setLoop(false); }}>Clear form</button>
               </div>
             </>}
             {view === "drafting" && <>
@@ -293,13 +325,14 @@ function DeckEditor({ deck }: { deck: keyof typeof decks }) {
               {notice && <div className="check-reason">Couldn&apos;t draft a question from Loop version (9): the slide is mostly code with no explanation. <button className="btn-text" onClick={() => setNotice(false)}>Dismiss</button></div>}
               {drafts.map((d, i) => <section className="question-card" key={d.question.id}>
                 <strong>{i + 1}. {d.question.label}</strong>
-                {d.removed ? <p>Removed · <button className="btn-text" onClick={() => updateDraft(d.question.id, (item) => ({ ...item, removed: false }))}>Undo</button></p> : <>
+                {d.question.recapFrom && <p className="check-muted">{d.question.sourceTitle}{d.question.retention ? " (Retention check)" : ""}</p>}
+                {d.removed ? <p>Removed <button className="btn-text" onClick={() => updateDraft(d.question.id, (item) => ({ ...item, removed: false }))}>Undo</button></p> : <>
                   <details onToggle={(e) => { if (e.currentTarget.open && !d.opened) updateDraft(d.question.id, (item) => ({ ...item, opened: true })); }}>
                     <summary>{d.question.question}</summary>
                     {d.question.kind === "number" ? <p>Correct answer: {d.question.correctNumber}</p> :
-                      d.question.choices?.map((c) => <p key={c.letter}>{c.letter}. {c.text} {c.correct ? "✓ Correct" : c.misconception && `· ${c.misconception}`}</p>)}
+                      d.question.choices?.map((c) => <p key={c.letter}>{c.letter}. {c.text} {c.correct ? "✓ Correct" : c.misconception && `(${c.misconception})`}</p>)}
                   </details>
-                  <p className="check-muted">{d.opened ? "✓ Opened" : "Not opened"}{d.approved && " · ✓ Approved"}{d.edited && " · Edited"}</p>
+                  <p className="check-muted">{d.opened ? "✓ Opened" : "Not opened"}{d.approved && ", ✓ Approved"}{d.edited && ", Edited"}</p>
                   <div className="check-actions">
                     {buttons("Review", () => edit(d.question, "review"))}
                     {buttons("Approve", () => updateDraft(d.question.id, (item) => ({ ...item, approved: true, opened: true })))}
@@ -311,7 +344,7 @@ function DeckEditor({ deck }: { deck: keyof typeof decks }) {
               </section>)}
               <div className="check-actions">
                 {buttons("Create your own question", () => edit(undefined, "review"))}
-                <button className="btn btn-primary" disabled={!remaining.length && !(recap && !recapSkipped && pendingRecaps.length)} onClick={() => unopened ? setWarning(true) : insert()}>Approve all and insert</button>
+                <button className="btn btn-primary" disabled={!remaining.length} onClick={() => unopened ? setWarning(true) : insert()}>Approve all and insert</button>
               </div>
               <p className="check-muted">{remaining.length - unopened} of {remaining.length} reviewed. Source links stay with each question.</p>
               {warning && <div className="check-reason">{unopened} not opened yet. <button className="btn-text" onClick={insert}>Insert anyway</button><button className="btn-text" onClick={() => setWarning(false)}>Go back</button></div>}
@@ -347,7 +380,7 @@ function DeckEditor({ deck }: { deck: keyof typeof decks }) {
               <h2>Version history</h2>
               <p className="check-muted">Open a saved version to preview its question slides. Restoring it keeps your other versions and does not change class metrics.</p>
               {history.map((version, i) => <section className="question-card" key={history.length - i}>
-                <strong>{i === 0 ? "Current version" : `Version ${history.length - i}`} · {version.label}</strong>
+                <strong>{i === 0 ? "Current version" : `Version ${history.length - i}`}: {version.label}</strong>
                 <p>{version.questions.length} question slides</p>
                 {buttons(preview === i ? "Close preview" : "Open version", () => { setPreview(preview === i ? null : i); setSelected(version.questions[0]?.id ?? "s1"); })}
                 {preview === i && <>
@@ -358,11 +391,11 @@ function DeckEditor({ deck }: { deck: keyof typeof decks }) {
             </>}
             {view === "ready" && <>
               <h2>Ready for class</h2>
-              <p>{active.length} question slides · {title}</p>
+              <p>{active.length} question slides in {title}</p>
               <div className="check-home">
                 {buttons("Questions in this deck", () => setView("questions"))}
                 {undoQuestions && buttons("Undo insert", () => { saveVersion(undoQuestions, "Undid question insertion"); setUndoQuestions(null); setView("review"); })}
-                {is9 ? <Link className="btn btn-primary" href={summary}>Post Lecture Metrics →</Link> : <Link className="btn btn-primary" href={presentation}>Start presenting →</Link>}
+                <Link className="btn btn-primary" href={presentation}>Start presenting →</Link>
               </div>
             </>}
           </>}

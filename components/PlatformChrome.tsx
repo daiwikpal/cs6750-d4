@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { ReactNode } from "react";
 
-export function PlatformChrome({ children, context = "CS 1301: Intro to Computing · Fall 2026" }: { children: ReactNode; context?: string }) {
+export function PlatformChrome({ children, context = "CS 1301: Intro to Computing, Fall 2026" }: { children: ReactNode; context?: string }) {
   return (
     <div style={{ minHeight: "100vh", display: "flex", flexDirection: "column", background: "var(--surface)" }}>
       <div style={{ background: "var(--white)", borderBottom: "1px solid var(--line)", padding: "10px 20px", display: "flex", alignItems: "center", gap: 10 }}>
@@ -13,7 +13,7 @@ export function PlatformChrome({ children, context = "CS 1301: Intro to Computin
         <span style={{ marginLeft: "auto", display: "flex", alignItems: "center", gap: 14, fontSize: 12, color: "var(--muted)" }}>
           <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
             <span aria-hidden style={{ width: 8, height: 8, background: "var(--green)", display: "inline-block" }} />
-            Google Drive · Demo
+            Google Drive (demo)
           </span>
           <span style={{ color: "var(--ink)" }}>Dr. Amanda Smith</span>
         </span>

@@ -35,8 +35,8 @@ export function ResultsTable({ rows, max, small }: { rows: ResultRow[]; max: num
                   aria-label={`${r.count} students`}
                   style={{
                     height: "100%",
-                    width: Math.max(3, Math.round((r.count / max) * (small ? 70 : 110))),
-                    background: r.correct ? "var(--green)" : r.amber ? "var(--amber)" : "var(--line)",
+                    width: Math.round((r.count / max) * (small ? 70 : 110)),
+                    background: r.correct ? "var(--green)" : r.amber ? "var(--amber)" : r.key === "NS" ? "var(--track)" : "#D1D5DB",
                   }}
                 />
               </div>
@@ -155,7 +155,7 @@ export function SlideRender({ slide, deckLabel, number, illus }: { slide: Slide;
         <div style={{ flex: 1, padding: "0 44px", display: "flex", flexDirection: "column", justifyContent: "center" }}>
           <div style={{ fontSize: 30, fontWeight: 700, color: "var(--white)", lineHeight: 1.2 }}>{slide.title}</div>
           <div style={{ width: 90, height: 3, background: "var(--gold)", margin: "14px 0" }} />
-          <div style={{ fontSize: 13, color: "#C9D4E4" }}>{deckLabel.split(" · ")[0]} · Dr. Amanda Smith</div>
+          <div style={{ fontSize: 13, color: "#C9D4E4" }}>{deckLabel.split(", ")[0]}, Dr. Amanda Smith</div>
         </div>
         {footer(true)}
       </div>
@@ -176,7 +176,7 @@ export function SlideRender({ slide, deckLabel, number, illus }: { slide: Slide;
     <div style={{ width: "100%", aspectRatio: "16/9", background: "var(--white)", border: "1px solid var(--line)", position: "relative", display: "flex", flexDirection: "column" }}>
       <div style={{ width: 4, background: "var(--navy)", position: "absolute", left: 0, top: 0, bottom: 0 }} />
       <div style={{ flex: 1, padding: "16px 30px 0" }}>
-        {slide.topic && <div style={{ fontSize: 9, fontWeight: 700, letterSpacing: "0.12em", color: "var(--muted)", marginBottom: 4 }}>{slide.topic}</div>}
+        {slide.topic && <div style={{ fontSize: 9, fontWeight: 700, letterSpacing: "0.12em", color: "var(--muted)", marginBottom: 4 }}>{slide.topic.replace(" · ", " ")}</div>}
         <div style={{ fontSize: 21, fontWeight: 700, color: "var(--navy)" }}>{slide.title}</div>
         <div style={{ width: 64, height: 3, background: "var(--gold)", margin: "6px 0 10px" }} />
         {slide.code && (
@@ -233,7 +233,7 @@ function LinearRow() {
   );
 }
 
-export function CheckpointSlideRender({ cp, status, choiceTexts, number, deckLabel = "CS 1301 · Lecture 9 · Dr. Amanda Smith" }: { cp: Checkpoint; status: string; choiceTexts?: Record<string, string>; number?: number; deckLabel?: string }) {
+export function CheckpointSlideRender({ cp, status, choiceTexts, number, deckLabel = "CS 1301, Lecture 9, Dr. Amanda Smith" }: { cp: Checkpoint; status: string; choiceTexts?: Record<string, string>; number?: string; deckLabel?: string }) {
   const isRecap = !!cp.recapFrom;
   const bg = isRecap ? "var(--recap)" : "var(--quiz)";
   return (
@@ -241,7 +241,7 @@ export function CheckpointSlideRender({ cp, status, choiceTexts, number, deckLab
       <div style={{ flex: 1, padding: "16px 30px 0" }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
           <span style={{ background: "var(--white)", color: bg, fontSize: 10, fontWeight: 700, letterSpacing: 1, padding: "4px 10px" }}>
-            {isRecap ? `RECAP · FROM ${cp.recapFrom?.toUpperCase()}` : cp.label.split(" (")[0].toUpperCase()}
+            {isRecap ? `${cp.retention ? "Retention check" : cp.startKind ?? "Recap"} from ${cp.recapFrom}`.toUpperCase() : cp.label.split(" (")[0].toUpperCase()}
           </span>
           <span style={{ fontSize: 11, color: "#BFE6E0" }}>{status}</span>
         </div>

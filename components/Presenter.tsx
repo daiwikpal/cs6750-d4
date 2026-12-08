@@ -8,8 +8,9 @@ import type { Checkpoint } from "@/data/checkpoints";
 import { validIds } from "@/data/roster";
 import { useSession, CpId } from "@/components/Session";
 import { deckFooter, decks, initialQuestions, questionPlacements, type DeckId } from "@/data/questions";
+import { isMetricsDeck } from "@/data/metrics";
 
-type Item = { kind: "slide"; slide: Slide } | { kind: "cp"; id: CpId };
+type Item = { kind: "slide"; slide: Slide } | { kind: "cp"; id: CpId; number: string };
 type Phase = "idle" | "closed" | "open" | "results" | "revisiting" | "not-asked";
 
 export default function Presenter({ deck }: { deck: DeckId }) {
@@ -26,7 +27,7 @@ export default function Presenter({ deck }: { deck: DeckId }) {
     const placements = questionPlacements(questions);
     slides.forEach((s) => {
       it.push({ kind: "slide", slide: s });
-      placements.filter((p) => p.after === s.n).forEach(({ question }) => it.push({ kind: "cp", id: question.id }));
+      placements.filter((p) => p.after === s.n).forEach(({ question, number }) => it.push({ kind: "cp", id: question.id, number }));
     });
     return it;
   }, [slides, questions]);
@@ -42,6 +43,7 @@ export default function Presenter({ deck }: { deck: DeckId }) {
   const [revealed, setRevealed] = useState<CpId | null>(null);
   const [revisitIdx, setRevisitIdx] = useState(0);
   const [revisiting, setRevisiting] = useState<CpId | null>(null);
+  const [retaught, setRetaught] = useState<string[]>([]);
   const [closeWarn, setCloseWarn] = useState<CpId | null>(null);
   const [ended, setEnded] = useState(false);
   const [revisits, setRevisits] = useState(0);
@@ -340,7 +342,8 @@ export default function Presenter({ deck }: { deck: DeckId }) {
 
   const askedCount = order.filter((o) => phase[o] === "results" || phase[o] === "revisiting" || phase[o] === "open").length;
   const isLastSlide = idx === total - 1;
-  const sourceDeck = (cp: Checkpoint) => cp.recapFrom === "Lecture 9" ? decks["lecture-9"] : slides;
+  const sourceId = (cp: Checkpoint): DeckId => cp.retention && cp.sourceTitle === "Lists and indexing" ? "lecture-6" :
+    cp.recapFrom === "Lecture 9" ? "lecture-9" : cp.recapFrom === "Lecture 7" ? "lecture-7" : deck;
 
   const endLecture = () => {
     const results = questions.map((question) => {
@@ -380,11 +383,12 @@ export default function Presenter({ deck }: { deck: DeckId }) {
       );
     }
     if (revisiting && curCp) {
-      const s = sourceDeck(curCp).find((sl) => sl.n === curCp.sourceSlides[revisitIdx]);
-      return s ? <SlideRender slide={s} deckLabel={curCp.recapFrom ? deckFooter("lecture-9") : deckLabel} number={curCp.sourceSlides[revisitIdx]} illus={curCp.recapFrom === "Lecture 9"} /> : null;
+      const source = sourceId(curCp);
+      const s = decks[source].find((sl) => sl.n === curCp.sourceSlides[revisitIdx]);
+      return s ? <SlideRender slide={s} deckLabel={deckFooter(source)} number={s.n} illus={source === "lecture-9"} /> : null;
     }
     if (cur.kind === "cp" && curCp) {
-      return <CheckpointSlideRender cp={curCp} deckLabel={deckLabel} status={curPhase === "open" ? "Responses open" : "Responses closed"} number={idx + 1} />;
+      return <CheckpointSlideRender cp={curCp} deckLabel={deckLabel} status={curPhase === "open" ? "Responses open" : "Responses closed"} number={cur.number} />;
     }
     if (cur.kind === "slide") return <SlideRender slide={cur.slide} deckLabel={deckLabel} number={cur.slide.n} />;
     return null;
@@ -396,7 +400,7 @@ export default function Presenter({ deck }: { deck: DeckId }) {
         <div style={{ padding: 14 }}>
           <div style={{ fontWeight: 700, fontSize: 15, marginBottom: 8 }}>Lecture ended</div>
           <div style={{ fontSize: 12, color: "var(--muted)", marginBottom: 12 }}>All clickers signed out.</div>
-          <Link className="btn btn-primary" style={{ display: "block", textAlign: "center" }} href={`/lectures/${deck}/sessions`}>Open Post Lecture Metrics →</Link>
+          <Link className="btn btn-primary" style={{ display: "block", textAlign: "center" }} href={isMetricsDeck(deck) ? `/lectures/${deck}` : `/lectures/${deck}/sessions/${session.runs[deck]?.[0]?.id}`}>Open Post Lecture Metrics →</Link>
         </div>
       );
     }
@@ -421,10 +425,15 @@ export default function Presenter({ deck }: { deck: DeckId }) {
               Next source slide ({curCp.sourceSlides[revisitIdx + 1]}) →
             </button>
           )}
-          <button className="btn btn-primary" style={{ width: "100%" }} onClick={() => { setRevisits((n) => n + 1); setRevisiting(null); setPhase((p) => ({ ...p, [revisiting]: "results" })); }}>
-            Resume lecture
+          <button className="btn btn-primary" style={{ width: "100%" }} onClick={() => {
+            setRevisiting(null);
+            if (curCp.startKind === "Recap" && !retaught.includes(revisiting)) {
+              setRetaught((r) => [...r, revisiting]); openResponses(revisiting);
+            } else { setRevisits((n) => n + 1); setPhase((p) => ({ ...p, [revisiting]: "results" })); }
+          }}>
+            {curCp.startKind === "Recap" && !retaught.includes(revisiting) ? "Open responses" : "Resume lecture"}
           </button>
-          <div style={{ fontSize: 11, color: "var(--muted)", marginTop: 8 }}>Resuming skips {curCp.label}, which is already answered.</div>
+          {!curCp.recapFrom && <div style={{ fontSize: 11, color: "var(--muted)", marginTop: 8 }}>Resuming returns to the checkpoint results.</div>}
         </div>
       );
     }
@@ -453,7 +462,10 @@ export default function Presenter({ deck }: { deck: DeckId }) {
           <div style={{ fontWeight: 700, fontSize: 15 }}>{name}{cp.recapFrom ? ` · from ${cp.recapFrom}` : ""} · {cp.est}</div>
           <p style={{ fontSize: 12, margin: "10px 0" }}>Responses are closed</p>
           <p style={{ fontSize: 12, color: "var(--muted)" }}>{signedCount} clickers are signed in. Individual answers are never shown to the class.</p>
-          <button className="btn btn-secondary" style={{ width: "100%", marginBottom: 8 }} onClick={() => openResponses(id)}>Open responses</button>
+          <button className="btn btn-secondary" style={{ width: "100%", marginBottom: 8 }} onClick={() => {
+            if (cp.startKind === "Recap" && !retaught.includes(id)) { setRevisitIdx(0); setRevisiting(id); }
+            else openResponses(id);
+          }}>{cp.startKind === "Recap" && !retaught.includes(id) ? `Re-show slide ${cp.sourceSlides[0]}` : "Open responses"}</button>
           <button className="btn-text" onClick={() => { skipCp(id); if (isLastSlide) endLecture(); }}>Skip this checkpoint</button>
         </div>
       );
@@ -571,8 +583,8 @@ export default function Presenter({ deck }: { deck: DeckId }) {
                   <div style={{ display: "flex", gap: 10, alignItems: "flex-start" }}>
                     <SlideThumb width={200}>
                       <SlideRender
-                        slide={sourceDeck(curCp).find((sl) => sl.n === curCp.sourceSlides.at(-1)) ?? { n: curCp.sourceSlides[0], title: curCp.sourceTitle }}
-                        deckLabel={curCp.recapFrom ? `CS 1301 · ${curCp.recapFrom} · Dr. Amanda Smith` : deckLabel}
+                        slide={decks[sourceId(curCp)].find((sl) => sl.n === curCp.sourceSlides.at(-1)) ?? { n: curCp.sourceSlides[0], title: curCp.sourceTitle }}
+                        deckLabel={deckFooter(sourceId(curCp))}
                         illus={curCp.recapFrom === "Lecture 9"}
                       />
                     </SlideThumb>

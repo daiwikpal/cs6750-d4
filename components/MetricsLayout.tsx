@@ -13,7 +13,7 @@ export function MetricsLayout({ title, date, tab, onTab, children, sidebar, back
       <header className="metrics-header">
         <Link href={backHref}>{backLabel}</Link>
         <h1>{title}</h1>
-        <span>Post Lecture Metrics · {date}</span>
+        <span>Post Lecture Metrics, {date}</span>
         <div className="metrics-tabs" role="group" aria-label="Metrics view">
           {metricsTabs.map((name) => <button key={name} type="button" aria-pressed={tab === name} onClick={() => onTab(name)}>{name}</button>)}
         </div>
