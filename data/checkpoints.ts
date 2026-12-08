@@ -9,6 +9,8 @@ export interface Choice {
 export interface Checkpoint {
   id: string;
   recapFrom?: string;
+  startKind?: "Recap" | "Re-ask";
+  retention?: boolean;
   label: string; // "Checkpoint 1 (11, 12)"
   kind: "mc" | "number";
   sourceSlides: number[];
@@ -53,8 +55,8 @@ export const checkpoints: Record<string, Checkpoint> = {
     label: "Checkpoint 1 (5, 6)",
     kind: "mc",
     sourceSlides: [5, 6],
-    sourceTitle: "Why it's fast (6)",
-    afterLabel: "After Why it's fast",
+    sourceTitle: "Binary search: why it's fast",
+    afterLabel: "After Binary search: why it's fast",
     est: "~1 min",
     minutes: 1,
     question: "Binary search on a sorted list of 1,000,000 items. About how many comparisons in the worst case?",
