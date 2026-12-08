@@ -1,3 +1,11 @@
+## Post Lecture Metrics redesign
+
+- Replaced the historical metrics tabs and session picker with a single action-oriented report and a section dropdown.
+- Added answer distributions, consistent Signal thresholds, synced next-lecture choices, and a five-minute budget.
+- Added editable misconception labels, revision notes, a student check-in list, and a simulated TA email composer.
+- Connected the Lecture 10 Start of lecture sidebar to the shared plan and restored the Lecture 9 presenter route.
+- Added earlier CS 1301 lectures, a Retention grid, stable checkpoint numbering, and browser-tab persistence.
+
 # CHANGES.md — Section 6 change IDs
 
 ## TA feedback on D3
