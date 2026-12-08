@@ -13,7 +13,7 @@ type Item = { kind: "slide"; slide: Slide } | { kind: "cp"; id: CpId };
 type Phase = "idle" | "closed" | "open" | "results" | "revisiting" | "not-asked";
 
 export default function Presenter({ deck }: { deck: DeckId }) {
-  const { session } = useSession();
+  const { session, setSession } = useSession();
   const slides = decks[deck];
   const title = slides[0].title;
   const deckLabel = deckFooter(deck);
@@ -343,6 +343,17 @@ export default function Presenter({ deck }: { deck: DeckId }) {
   const sourceDeck = (cp: Checkpoint) => cp.recapFrom === "Lecture 9" ? decks["lecture-9"] : slides;
 
   const endLecture = () => {
+    const results = questions.map((question) => {
+      const asked = ["results", "revisiting", "open"].includes(phase[question.id] ?? "");
+      const rows = asked ? rowsForB(question.id) : [];
+      return {
+        question, asked, answered: asked ? answered(question.id) : 0,
+        correct: rows.find((r) => r.correct)?.count ?? 0, unsure: rows.find((r) => r.key === "NS")?.count ?? 0,
+        rows: rows.map(({ text, label, count, correct }) => ({ text: label ? `${label}. ${text}` : text, count, correct })),
+      };
+    });
+    const run = { id: String(Date.now()), endedAt: new Date().toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }), signedIn: signedCount, classSize, revisits, results };
+    setSession((s) => ({ ...s, runs: { ...s.runs, [deck]: [run, ...(s.runs[deck] ?? [])] } }));
     setEnded(true);
     setSignedIn(false);
     setIdEntry("");
@@ -385,7 +396,7 @@ export default function Presenter({ deck }: { deck: DeckId }) {
         <div style={{ padding: 14 }}>
           <div style={{ fontWeight: 700, fontSize: 15, marginBottom: 8 }}>Lecture ended</div>
           <div style={{ fontSize: 12, color: "var(--muted)", marginBottom: 12 }}>All clickers signed out.</div>
-          <Link className="btn btn-primary" style={{ display: "block", textAlign: "center" }} href="/">Back to lecture library →</Link>
+          <Link className="btn btn-primary" style={{ display: "block", textAlign: "center" }} href={`/lectures/${deck}/sessions`}>Open Post Lecture Metrics →</Link>
         </div>
       );
     }

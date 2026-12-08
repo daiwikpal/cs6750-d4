@@ -6,11 +6,14 @@ import type { DeckId } from "@/data/questions";
 export type CpId = string;
 export type CpStatus = "pending" | "asked" | "skipped" | "not-asked";
 export interface QuestionVersion { label: string; questions: Checkpoint[] }
+export interface RunResult { question: Checkpoint; answered: number; correct: number; unsure: number; asked: boolean; rows: { text: string; count: number; correct?: boolean }[] }
+export interface LectureRun { id: string; endedAt: string; signedIn: number; classSize: number; revisits: number; results: RunResult[] }
 
 export interface Note { slide: number; text: string }
 
 export interface Session {
   versions: Partial<Record<DeckId, QuestionVersion[]>>;
+  runs: Partial<Record<DeckId, LectureRun[]>>;
   recapStatus: "pending" | "approved" | "skipped";
   inserted: Record<CpId, boolean>;
   alt: Record<string, boolean>;
@@ -29,6 +32,7 @@ export interface Session {
 
 const fresh = (): Session => ({
   versions: {},
+  runs: {},
   recapStatus: "pending",
   inserted: { r1: false, q1: false, q2: false, q3: false },
   alt: {},

@@ -27,7 +27,7 @@ export default function Home() {
   }).sort((a, b) => b.day - a.day);
 
   const statusFor = (id: (typeof library)[number]["id"]) => {
-    if (id === "lecture-9") return { label: "Taught", type: "done" };
+    if (id === "lecture-9" || session.runs[id]?.length) return { label: "Taught", type: "done" };
     if (id === "lecture-10" && session.recapAdds.some((slide) => !session.versions[id]?.[0].questions.some((q) => q.id === `recap-${slide}`))) {
       return { label: "Recap ready to review", type: "recap" };
     }
@@ -38,7 +38,7 @@ export default function Home() {
   const actions = (id: (typeof library)[number]["id"]) => (
     <div className="library-actions">
       <Link href={`/open/${id}`}>Open in Google Slides ↗</Link>
-      {id === "lecture-9"
+      {(id === "lecture-9" || session.runs[id]?.length)
         ? <Link href={`/lectures/${id}/sessions`} className="btn btn-secondary post-lecture-link">Post Lecture Metrics</Link>
         : <button type="button" className="btn btn-secondary post-lecture-link" disabled title="No post-lecture metrics available">Post Lecture Metrics</button>}
     </div>

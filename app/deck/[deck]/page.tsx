@@ -29,7 +29,7 @@ function DeckEditor({ deck }: { deck: keyof typeof decks }) {
   const title = slides[0].title;
   const is9 = deck === "lecture-9";
   const is10 = deck === "lecture-10";
-  const taught = is9;
+  const taught = is9 || !!session.runs[deck]?.length;
   const summary = `/lectures/${deck}/sessions`;
   const label = deckFooter(deck);
   const history = session.versions[deck] ?? [{ label: taught ? "As taught" : "Original deck", questions: initialQuestions(deck) }];
@@ -206,17 +206,17 @@ function DeckEditor({ deck }: { deck: keyof typeof decks }) {
         {buttons("Generate checkpoint questions", () => setView("generate"))}
         {buttons("Create your own question", () => edit())}
         {buttons("Version history", () => setView("history"))}
-        {!taught && <Link className="btn btn-secondary" href={presentation}>Present with clickers →</Link>}
+        {!is9 && <Link className="btn btn-secondary" href={presentation}>Present with clickers →</Link>}
         {taught
           ? <Link className="btn btn-secondary" href={summary}>Post Lecture Metrics →</Link>
-          : <button type="button" className="btn btn-secondary" disabled title="No post-lecture metrics available">Post Lecture Metrics →</button>}
+          : <button type="button" className="btn btn-secondary" disabled title="Present this deck to see metrics">Post Lecture Metrics →</button>}
       </div>
     </>
   );
 
   return (
     <SlidesChrome title={title} strip={strip} selected={selected} onSelect={setSelected}
-      presentHref={taught ? undefined : presentation} sidebarOpen={!!panel} onOpenExtension={openExtension} railActive={panel ?? undefined}
+      presentHref={is9 ? undefined : presentation} sidebarOpen={!!panel} onOpenExtension={openExtension} railActive={panel ?? undefined}
       onRail={(key) => {
         if (panel === key) setPanel(null);
         else if (key === "lc") openExtension();
@@ -362,7 +362,7 @@ function DeckEditor({ deck }: { deck: keyof typeof decks }) {
               <div className="check-home">
                 {buttons("Questions in this deck", () => setView("questions"))}
                 {undoQuestions && buttons("Undo insert", () => { saveVersion(undoQuestions, "Undid question insertion"); setUndoQuestions(null); setView("review"); })}
-                {taught ? <Link className="btn btn-primary" href={summary}>Post Lecture Metrics →</Link> : <Link className="btn btn-primary" href={presentation}>Start presenting →</Link>}
+                {is9 ? <Link className="btn btn-primary" href={summary}>Post Lecture Metrics →</Link> : <Link className="btn btn-primary" href={presentation}>Start presenting →</Link>}
               </div>
             </>}
           </>}
