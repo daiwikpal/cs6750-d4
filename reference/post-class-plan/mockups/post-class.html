@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Post Lecture Metrics: Lecture 9 (mockup)</title>
+<style>
+  :root{--ink:#1F2937;--muted:#6B7280;--line:#9CA3AF;--hair:#E5E7EB;--surface:#F3F4F6;--white:#FFFFFF;--teal:#0F766E;--teal-soft:#CCFBF1;--green:#15803D;--green-soft:#DCFCE7;--amber:#B45309;--amber-soft:#FEF3C7}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:Arial,Helvetica,sans-serif;color:var(--ink);background:var(--surface);font-size:13px}
+  .appbar{height:34px;background:var(--white);border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;padding:0 18px}
+  .appbar .brand{font-weight:700;font-size:15px;display:flex;align-items:center;gap:6px}
+  .appbar .brand i{display:inline-block;width:14px;height:14px;background:var(--teal);color:#fff;font-style:normal;font-size:11px;line-height:14px;text-align:center;border-radius:2px}
+  .appbar .ctx{color:var(--muted);font-size:12px;margin-left:14px;font-weight:400}
+  .appbar .user{font-size:12px}
+  main{max-width:960px;margin:20px auto 60px;background:var(--white);border:1px solid var(--line);border-radius:4px;padding:20px 24px}
+  .back{color:var(--teal);text-decoration:none;font-size:12px}
+  .top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-top:6px}
+  h1{font-size:22px;margin:0}
+  .meta{color:var(--muted);font-size:12px;margin-top:4px}
+  .meta span{margin-right:18px}
+  .actions{display:flex;gap:8px;align-items:center}
+  select,button{font-family:inherit;font-size:12px;height:32px;border-radius:4px}
+  select{border:1px solid var(--line);background:#fff;padding:0 8px;color:var(--ink)}
+  .btn{border:1px solid var(--teal);background:#fff;color:var(--teal);font-weight:700;padding:0 14px;cursor:pointer}
+  .btn.primary{background:var(--teal);color:#fff}
+  h2{font-size:15px;margin:26px 0 10px;padding-bottom:6px;border-bottom:1px solid var(--line)}
+  .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+  .stat{border:1px solid var(--hair);background:var(--surface);border-radius:4px;padding:10px 14px}
+  .stat .k{color:var(--muted);font-size:12px}
+  .stat .v{font-size:22px;font-weight:700;margin-top:2px}
+  .qhead,.qrow{display:grid;grid-template-columns:190px minmax(0,1fr) 70px 200px;gap:14px;align-items:center}
+  .qhead{color:var(--muted);font-size:11px;padding-bottom:4px}
+  .qrow{padding:12px 0;border-top:1px solid var(--hair);cursor:default}
+  .qn{font-weight:700}
+  .qn a{color:var(--teal);font-weight:400;font-size:12px;margin-left:6px;text-decoration:none}
+  .sub{color:var(--muted);font-size:12px}
+  .sig{font-size:12px;margin-top:3px}
+  .sig.weak{color:var(--amber)}
+  .bar{display:flex;height:24px;border-radius:2px;overflow:hidden}
+  .seg{display:flex;align-items:center;justify-content:center;font-size:11px;white-space:nowrap;overflow:hidden}
+  .seg.c{background:var(--green);color:#fff}
+  .seg.w{background:var(--amber);color:#fff}
+  .seg.o{background:#D1D5DB;color:var(--ink)}
+  .seg.n{background:var(--hair);color:var(--muted)}
+  .mis{font-size:12px;margin-top:5px;color:var(--ink)}
+  .tag{display:inline-block;font-size:11px;padding:1px 6px;border-radius:2px;background:var(--surface);border:1px solid var(--hair);color:var(--muted);margin-left:6px}
+  .pct{font-size:15px;font-weight:700}
+  .pct.dim{color:var(--line)}
+  .seg-ctl{display:inline-flex;border:1px solid var(--line);border-radius:4px;overflow:hidden}
+  .seg-ctl button{border:0;border-left:1px solid var(--line);border-radius:0;background:#fff;color:var(--ink);height:28px;padding:0 9px;font-size:12px;cursor:pointer}
+  .seg-ctl button:first-child{border-left:0}
+  .seg-ctl button.on{background:var(--ink);color:#fff}
+  .note{color:var(--muted);font-size:11px;margin-top:8px}
+  .budget{display:flex;align-items:center;gap:12px;margin-bottom:8px}
+  .track{flex:1;height:10px;background:var(--surface);border:1px solid var(--hair);border-radius:2px;overflow:hidden}
+  .fill{height:100%;background:var(--green)}
+  .fill.over{background:var(--amber)}
+  .used{font-size:12px;min-width:120px;text-align:right}
+  .used.over{color:var(--amber);font-weight:700}
+  .pitem{display:grid;grid-template-columns:70px minmax(0,1fr) 60px;gap:10px;padding:8px 0;border-top:1px solid var(--hair);align-items:center}
+  .pitem .kind{font-weight:700}
+  .pitem .min{text-align:right;color:var(--muted)}
+  .two{display:grid;grid-template-columns:1fr 1fr;gap:0 32px}
+  .ret{display:flex;align-items:flex-end;gap:14px;height:76px;margin-top:6px}
+  .col{text-align:center;font-size:12px}
+  .col .b{width:44px;margin:3px auto 0}
+  .lk{color:var(--teal);text-decoration:none;font-size:12px}
+  .big{font-size:26px;font-weight:700}
+</style>
+</head>
+<body>
+<div class="appbar">
+  <div class="brand"><i>✓</i>Lecture Checks<span class="ctx">CS 1301: Intro to Computing, Fall 2026</span></div>
+  <div class="user">Dr. Amanda Smith</div>
+</div>
+<main>
+  <a class="back" href="#">← All lectures</a>
+  <div class="top">
+    <div>
+      <h1>Lecture 9: Binary Search</h1>
+      <div class="meta" id="meta"><span>Nov 11, 9:30 AM</span><span>52 students signed in</span></div>
+    </div>
+    <div class="actions">
+      <select id="section" aria-label="Section"><option value="A">Section A</option><option value="B">Section B</option></select>
+      <button class="btn" id="tas">Send to TAs</button>
+    </div>
+  </div>
+
+  <h2>Summary</h2>
+  <div class="stats">
+    <div class="stat"><div class="k">Answered</div><div class="v" id="sAns"></div></div>
+    <div class="stat"><div class="k">Correct</div><div class="v" id="sCor"></div></div>
+    <div class="stat"><div class="k">Time on questions</div><div class="v" id="sTime"></div></div>
+  </div>
+
+  <h2>Questions</h2>
+  <div class="qhead"><span>Question</span><span>Answers</span><span>Correct</span><span>For Lecture 10</span></div>
+  <div id="rows"></div>
+  <div class="note">Choices apply to Lecture 10 in both sections.</div>
+
+  <h2>Next lecture</h2>
+  <div class="budget">
+    <div class="track"><div class="fill" id="fill"></div></div>
+    <div class="used" id="used"></div>
+  </div>
+  <div id="plan"></div>
+  <div style="display:flex;justify-content:flex-end;margin-top:10px"><button class="btn primary" id="open">Open Lecture 10</button></div>
+
+  <div class="two">
+    <div>
+      <h2>Retention</h2>
+      <div class="sub">Dropping constants</div>
+      <div class="ret">
+        <div class="col">41%<div class="b" style="height:23px;background:#D1D5DB"></div></div>
+        <div class="col">75%<div class="b" style="height:42px;background:var(--green)"></div></div>
+      </div>
+      <div style="display:flex;gap:14px" class="sub"><span style="width:44px;text-align:center">L8</span><span style="width:44px;text-align:center">L9</span></div>
+      <div style="margin-top:8px"><a class="lk" href="retention.html">See all topics</a></div>
+    </div>
+    <div>
+      <h2>Students</h2>
+      <div class="big" id="stuN">4</div>
+      <div class="sub">may want a check-in</div>
+      <div style="margin-top:8px"><a class="lk" href="#">View list</a></div>
+    </div>
+  </div>
+</main>
+<script>
+const DATA={
+  A:{date:'Nov 11, 9:30 AM',signed:52,time:'4.5 min',students:4,qs:[
+    {id:'Q1',topic:"Binary search: why it's fast",slide:6,answered:48,correct:18,mis:'C: halving once',src:'AI suggested',
+     segs:[['A 20',18,'c'],['B',4,'o'],['C 500,000',20,'w'],['D',2,'o'],['Not sure',4,'n']]},
+    {id:'Q2',topic:'Worked example',slide:7,answered:50,correct:33,mis:'500: halving once',src:'AI suggested',
+     segs:[['10',33,'c'],['500',8,'w'],['1,000',4,'o'],['Other',3,'o'],['Not sure',2,'n']]},
+    {id:'Q3',topic:'Recursive vs iterative',slide:13,answered:31,correct:22,mis:'B: stack uses no memory',src:'Edited by you',
+     segs:[['A 22',22,'c'],['B 6',6,'w'],['C',3,'o']]}]},
+  B:{date:'Nov 11, 2:00 PM',signed:48,time:'4 min',students:2,qs:[
+    {id:'Q1',topic:"Binary search: why it's fast",slide:6,answered:46,correct:29,mis:'C: halving once',src:'AI suggested',
+     segs:[['A 29',29,'c'],['B',3,'o'],['C 10',10,'w'],['D',1,'o'],['Not sure',3,'n']]},
+    {id:'Q2',topic:'Worked example',slide:7,answered:45,correct:35,mis:'500: halving once',src:'AI suggested',
+     segs:[['10',35,'c'],['500',5,'w'],['1,000',2,'o'],['Other',1,'o'],['Not sure',2,'n']]},
+    {id:'Q3',topic:'Recursive vs iterative',slide:13,answered:42,correct:30,mis:'B: stack uses no memory',src:'Edited by you',
+     segs:[['A 30',30,'c'],['B 8',8,'w'],['C',3,'o'],['D',1,'o']]}]}
+};
+const MIN={Recap:3,'Re-ask':1,None:0};
+const DESC={Recap:'Re-show the source slide, then re-ask with new numbers','Re-ask':'Re-ask with new numbers'};
+const AUTO={kind:'Re-ask',label:'Lists and indexing',desc:'Retention check, last asked in Lecture 7',min:1};
+function signal(q,signed){const r=q.answered/signed;return r>=0.85?'clear':r>=0.70?'partial':'weak';}
+function defaultChoice(id){const q=DATA.A.qs.find(x=>x.id===id);const s=signal(q,DATA.A.signed);if(s==='weak')return 'Re-ask';return q.correct/q.answered<0.5?'Recap':'None';}
+const choice={};DATA.A.qs.forEach(q=>choice[q.id]=defaultChoice(q.id));
+let sec='A';
+function pct(a,b){return Math.round(a/b*100)+'%';}
+function render(){
+  const d=DATA[sec];
+  document.getElementById('meta').innerHTML=`<span>${d.date}</span><span>${d.signed} students signed in</span>`;
+  const ans=d.qs.reduce((a,q)=>a+q.answered,0),cor=d.qs.reduce((a,q)=>a+q.correct,0);
+  document.getElementById('sAns').textContent=pct(ans,d.qs.length*d.signed);
+  document.getElementById('sCor').textContent=pct(cor,ans);
+  document.getElementById('sTime').textContent=d.time;
+  document.getElementById('stuN').textContent=d.students;
+  const rows=document.getElementById('rows');rows.innerHTML='';
+  d.qs.forEach(q=>{
+    const tot=q.segs.reduce((a,s)=>a+s[1],0),s=signal(q,d.signed),weak=s==='weak';
+    const el=document.createElement('div');el.className='qrow';
+    el.innerHTML=`<div><div class="qn">${q.id}<a href="#">Slide ${q.slide}</a></div><div class="sub">${q.topic}</div>
+      <div class="sig ${weak?'weak':''}">${weak?'○':'●'} ${q.answered} of ${d.signed} answered</div></div>
+      <div><div class="bar">${q.segs.map(g=>`<div class="seg ${g[2]}" style="width:${g[1]/tot*100}%" title="${g[0]}: ${g[1]} students">${g[1]/tot>0.1?g[0]:''}</div>`).join('')}</div>
+      <div class="mis">${q.mis}<span class="tag">${q.src}</span></div></div>
+      <div class="pct ${weak?'dim':''}" title="${q.correct} of ${q.answered}">${pct(q.correct,q.answered)}</div>
+      <div class="seg-ctl">${['Recap','Re-ask','None'].map(o=>`<button data-q="${q.id}" data-o="${o}" class="${choice[q.id]===o?'on':''}">${o}${MIN[o]?' '+MIN[o]+'m':''}</button>`).join('')}</div>`;
+    rows.appendChild(el);
+  });
+  rows.querySelectorAll('.seg-ctl button').forEach(b=>b.onclick=()=>{choice[b.dataset.q]=b.dataset.o;render();});
+  const items=DATA.A.qs.filter(q=>choice[q.id]!=='None').map(q=>({kind:choice[q.id],label:`${q.id} ${q.topic}`,desc:DESC[choice[q.id]],min:MIN[choice[q.id]]}));
+  items.push(AUTO);
+  const total=items.reduce((a,i)=>a+i.min,0),over=total>5;
+  const fill=document.getElementById('fill');fill.style.width=Math.min(100,total/5*100)+'%';fill.className='fill'+(over?' over':'');
+  const used=document.getElementById('used');used.textContent=`${total} of 5 min used`;used.className='used'+(over?' over':'');
+  document.getElementById('plan').innerHTML=items.map(i=>`<div class="pitem"><span class="kind">${i.kind}</span><span>${i.label} <span class="sub" style="margin-left:8px">${i.desc}</span></span><span class="min">${i.min} min</span></div>`).join('');
+}
+document.getElementById('section').onchange=e=>{sec=e.target.value;render();};
+document.getElementById('open').onclick=e=>{e.target.textContent='Opening Lecture 10…';setTimeout(()=>location.href='lecture-10-sidebar.html',400);};
+document.getElementById('tas').onclick=()=>location.href='send-to-tas.html';
+render();
+</script>
+</body>
+</html>

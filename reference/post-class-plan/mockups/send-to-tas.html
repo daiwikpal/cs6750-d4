@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Send to TAs popup (mockup)</title>
+<style>
+  :root{--ink:#1F2937;--muted:#6B7280;--line:#9CA3AF;--hair:#E5E7EB;--surface:#F3F4F6;--teal:#0F766E;--amber:#B45309;--amber-soft:#FEF3C7}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:Arial,Helvetica,sans-serif;color:var(--ink);background:var(--surface);font-size:13px}
+  .appbar{height:34px;background:#fff;border-bottom:1px solid var(--line);display:flex;align-items:center;padding:0 18px;font-weight:700;font-size:15px}
+  .page{max-width:960px;margin:20px auto;background:#fff;border:1px solid var(--line);border-radius:4px;height:760px;padding:20px 24px;color:var(--line)}
+  .overlay{position:fixed;inset:0;background:rgba(31,41,55,0.45);display:flex;align-items:flex-start;justify-content:center;padding-top:60px}
+  .modal{background:#fff;border:1px solid var(--line);border-radius:4px;width:620px;max-height:calc(100vh - 100px);display:flex;flex-direction:column}
+  .mh{display:flex;justify-content:space-between;align-items:center;padding:14px 18px;border-bottom:1px solid var(--hair)}
+  .mh b{font-size:15px}
+  .x{border:0;background:none;font-size:18px;color:var(--muted);cursor:pointer}
+  .fields{padding:10px 18px;border-bottom:1px solid var(--hair);display:grid;grid-template-columns:64px 1fr;row-gap:8px;align-items:center}
+  .fields label{color:var(--muted)}
+  .chip{display:inline-block;background:var(--surface);border:1px solid var(--hair);border-radius:2px;padding:3px 8px}
+  input[type=text]{font:inherit;width:100%;height:30px;border:1px solid var(--line);border-radius:4px;padding:0 8px}
+  .body{padding:14px 18px;line-height:1.55;overflow:auto;outline:none}
+  .body p{margin:0 0 8px}
+  .body .it{font-weight:700;margin:12px 0 2px}
+  .body .data{color:var(--muted)}
+  .opt{padding:10px 18px;border-top:1px solid var(--hair);display:flex;gap:8px;align-items:flex-start;color:var(--ink)}
+  .opt small{display:block;color:var(--muted);font-size:12px;margin-top:2px}
+  .mf{display:flex;justify-content:flex-end;gap:8px;padding:12px 18px;border-top:1px solid var(--hair)}
+  button.b{font:inherit;font-size:12px;font-weight:700;height:32px;padding:0 14px;border-radius:4px;border:1px solid var(--teal);background:#fff;color:var(--teal);cursor:pointer}
+  button.b.primary{background:var(--teal);color:#fff}
+</style>
+</head>
+<body>
+<div class="appbar">Lecture Checks</div>
+<div class="page">Lecture 9: Binary Search (post-class page behind the popup)</div>
+<div class="overlay">
+  <div class="modal" role="dialog" aria-label="Email your TAs">
+    <div class="mh"><b>Email your TAs</b><button class="x" aria-label="Close">×</button></div>
+    <div class="fields">
+      <label>To</label><span><span class="chip">CS 1301 TAs (5)</span></span>
+      <label>Subject</label><input type="text" value="Office hours this week: Lecture 9, binary search">
+    </div>
+    <div class="body" contenteditable="true">
+      <p>Hi all,</p>
+      <p>Here's what to watch for in office hours after today's Lecture 9 checkpoints (Section A, 52 students).</p>
+      <p class="it">1. Halving once, not repeatedly</p>
+      <p class="data" style="margin:0">20 of 48 chose 500,000 on Q1. 8 typed 500 on Q2.</p>
+      <p style="margin:0">If you hear: "it takes n/2 comparisons"</p>
+      <p>Try: trace 1,000,000 → 1 together and count the halvings (about 20).</p>
+      <p class="it">2. The call stack uses no memory</p>
+      <p class="data" style="margin:0">6 of 31 chose "iterative" on Q3. Only 31 of 52 answered, so it may be more common than it looks.</p>
+      <p style="margin:0">Ask about recursion even if students don't bring it up.</p>
+      <p>Try: draw the call stack for bsearch on 8 items.</p>
+      <p class="data">On track: worked example, 33 of 50 correct.</p>
+      <p>I'm recapping halving and re-asking the recursion question at the start of Lecture 10 on Friday.</p>
+      <p>Thanks,<br>Amanda</p>
+    </div>
+    <label class="opt"><input type="checkbox"><span>Include the 4 students who may want a check-in<small>Students were told only you see their answers. Checking this updates what students are told.</small></span></label>
+    <div class="mf"><button class="b">Cancel</button><button class="b">Copy</button><button class="b primary" id="send">Send</button></div>
+  </div>
+</div>
+<script>
+document.getElementById('send').onclick=e=>{e.target.textContent='Sent to 5 TAs';e.target.disabled=true;};
+</script>
+</body>
+</html>
